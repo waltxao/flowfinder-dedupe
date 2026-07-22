@@ -1,15 +1,23 @@
-# smb-dedup
+# FlowFinder Dedupe
 
-在 macOS 上使用的 **SMB 文件查重工具**，使用 **Swift** 编写，基于 **BLAKE3** 哈希做内容级精确去重。
+> 在 macOS 上使用的 **SMB 文件查重工具**，Swift 编写，基于 **BLAKE3** 哈希做内容级精确去重。
+> （SwiftPM 包内部名为 `smb-dedup`，图形界面 App 名为 **FlowFinder Dedupe**。）
 
-- 可直接连接 SMB 共享（`mount_smbfs`），也可扫描已挂载的本地路径。
-- 两阶段去重：先按文件大小分组，再对大小冲突的文件做 BLAKE3 哈希，只有哈希相同才判定为重复。
-- 输出 `text` / `json` / `csv` 报告；支持仅报告、删除重复、硬链接去重三种动作。
-- **零远程依赖**：BLAKE3 的官方 C 实现被 vendored 进项目（`Sources/cblake3`），`swift build` 可离线编译。
+- 🔍 可直接连接 SMB 共享（`mount_smbfs`），也可扫描已挂载的本地路径。
+- ⚡ **两阶段去重**：先按文件大小分组，再对大小冲突的文件做 BLAKE3 哈希，只有哈希相同才判定为重复。
+- 📄 输出 `text` / `json` / `csv` 报告；支持仅报告、删除重复、硬链接去重三种动作。
+- 🖥️ 附带可**双击运行**的 SwiftUI 图形界面（见下方「图形界面」章节）。
+- 📦 **零远程依赖**：BLAKE3 的官方 C 实现被 vendored 进项目（`Sources/cblake3`），`swift build` 可完全离线编译。
+
+源码仓库：<https://github.com/waltxao/flowfinder-dedupe>
+
+## 系统要求
+
+- **macOS 13 (Ventura)** 或更高版本（图形界面部署目标）。
+- **Xcode 命令行工具**：`xcode-select --install`（至少需 CLT；`swift test` 完整用例需要完整 Xcode）。
+- **Apple Silicon (arm64) 推荐**：vendored 的 BLAKE3 在 arm64 上自动启用 NEON 实现，性能最佳。Intel Mac 也能编译运行，但需额外启用 SSE/AVX 源文件（见「已知限制」）。
 
 ## 构建
-
-需要 macOS 与 Xcode 命令行工具（`xcode-select --install`）。
 
 ```bash
 cd smb-dedup
@@ -17,7 +25,7 @@ swift build -c release
 # 产物: .build/release/smbdedup
 ```
 
-## 运行
+## 运行（命令行）
 
 ```bash
 # 扫描一个已挂载的 SMB 路径（目录），输出可读报告
@@ -62,6 +70,10 @@ SMB 直连：`--smb-host` `--smb-share` `--smb-user` `--smb-pass`（不安全）
 ## 测试
 
 ```bash
+# 零依赖的自检（无需 Xcode 测试框架，CI / 无 GUI 环境也能跑）：
+swift run -c release smoketest
+
+# 完整 XCTest 用例（需要本机装有完整 Xcode）：
 swift test
 ```
 
@@ -86,9 +98,9 @@ cd smb-dedup
 1. 顶部切换「本地路径」或「SMB 连接」。
 2. 本地路径：点「选择…」挑目录；SMB：填主机 / 共享名 / 用户名 / 密码。
 3. 设置「保留策略」（首份 / 路径最短 / 最新修改）、最小大小（MB）、是否含隐藏文件。
-4. 点「开始扫描」，进度与重复组实时显示。
-5. 重复组列表里：每组标出保留文件与可节省空间。
-6. 先点「预览删除 / 预览硬链接」看 dry-run 结果，确认后点「执行删除 / 执行硬链接」。
+4. 点「开始扫描」，进度与重复组实时显示，支持流式结果。
+5. 结果页支持「智能选择 / 路径最长 / 路径最短 / 时间最旧 / 时间最新」一键策略，以及全局反向、清除、删除。
+6. 删除 / 硬链接前建议先预览 dry-run 结果，确认后再执行。
 
 GUI 与 CLI 共用同一套 `SMBDedupCore` 去重引擎，结果一致。
 
@@ -105,6 +117,8 @@ ad-hoc 签名仅供**本机自用**。若双击时 macOS 提示「无法验证�
 codesign --force --deep --sign "Developer ID Application: <你的身份>" "FlowFinder Dedupe.app"
 ```
 
+> 💡 提示：从网络卷（如 `/Volumes/...`）直接双击 ad-hoc 签名的 app 常被 Gatekeeper 拦截。建议先复制到本机 `/Applications` 再打开；仍被拦时对 app 执行 `xattr -dr com.apple.quarantine "/Applications/FlowFinder Dedupe.app"`。
+
 ## 已知限制
 
 - **主要面向 Apple Silicon（arm64）**：vendored 的 BLAKE3 在 arm64 上自动启用 NEON 实现。Intel Mac 上需要额外编译 `blake3_sse2.c`/`blake3_sse41.c`/`blake3_avx2.c`/`blake3_avx512.c` 并相应设置编译宏（见 `Sources/cblake3`）。
@@ -114,4 +128,6 @@ codesign --force --deep --sign "Developer ID Application: <你的身份>" "FlowF
 
 ## 许可
 
-本项目代码采用 MIT 许可。被 vendored 的 `Sources/cblake3` 来自 [BLAKE3-team/BLAKE3](https://github.com/BLAKE3-team/BLAKE3) 官方 C 实现，遵循 CC0 1.0 / Apache-2.0（双许可）。
+本项目代码采用 **MIT 许可**，详见 [LICENSE](./LICENSE)。
+
+被 vendored 的 `Sources/cblake3` 来自 [BLAKE3-team/BLAKE3](https://github.com/BLAKE3-team/BLAKE3) 官方 C 实现，遵循 **CC0 1.0 / Apache-2.0**（双许可）。
