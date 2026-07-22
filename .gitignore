@@ -1,0 +1,21 @@
+# SwiftPM build artifacts
+.build/
+.swiftpm/
+
+# Built / packaged app (rebuilt via build-app.sh)
+dist/
+*.app
+
+# Icon build intermediates (AppIcon.icns is the committed asset)
+AppIcon.iconset/
+
+# macOS metadata
+.DS_Store
+
+# Editor / OS cruft
+*.swp
+*~
+
+# Backup copies
+*.bak
+.bak/
